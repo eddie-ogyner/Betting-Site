@@ -65,13 +65,14 @@
     <h1>
       Kenya <i class="fi fi-ke"></i> vs Tanzania <i class="fi fi-tz"></i>
     </h1>
-    <h2>Account balance: <span id="myBal"></span> (KES)</h2>
+    <h2>Your acc bal: <span id="myBal"></span> (KES)</h2>
     <div id="outcome"></div>
 
     <div>
       <div style="margin: 20px" id="inputs">
         <div style="display: flex; justify-content: space-between">
-          <button onclick="topup()">Borrow and recharge</button>
+          <!-- <button onclick="topup()" id="rechargeBtn">Recharge Account</button> -->
+          <button id="rechargeBtn">Recharge Account</button>
           <input type="number" name="accTopup" id="accTopup" value="0" />
         </div>
         <br />
@@ -90,7 +91,7 @@
           <span>2.134</span><span>17.95</span><span>4.52</span>
         </div>
         <div style="display: flex; justify-content: center; margin-top: 20px">
-          Outstanding loan: KES<span id="credit"> </span>
+          Your Loan: <span id="credit"> </span>
         </div>
       </div>
 
@@ -101,6 +102,10 @@
   </div>
 
   <script>
+
+    const API_URL = 'https://zany-halibut-jw5grpxgv5jcrgv-3000.app.github.dev';
+    const loanLoadBtn = document.getElementById('rechargeBtn')
+
     let wagerAmount = document.getElementById("wagerAmt");
     let accTopup = document.getElementById("accTopup");
     let inputCont = document.getElementById("inputs");
@@ -108,153 +113,187 @@
     let credit = document.getElementById("credit");
     let myBal = document.getElementById("myBal");
 
-    let myBalance = 0,
-      myCredit = 0;
-    let maxLoan = 1000;
-    let outstandingLoan = credit.value;
-    let accountBalance = (myBal.value = myBalance);
+    // 1. Declare this outside so other functions in your app can use it later
+    let userData = [];
 
-    // Run once on load (or inside a useEffect in React)
-    let username = localStorage.getItem("playerName");
+    loanLoadBtn.addEventListener('click', async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/loans`);
 
-    if (!username) {
-      username = prompt("Welcome! Enter your player name:") || "Guest";
-      localStorage.setItem("playerName", username);
-    }
+        // 2. Save the fetched data into your outer variable
+        userData = await response.json();
+        console.log(userData);
 
-    myBal.textContent = accountBalance;
-    outstandingLoan = myCredit;
-    credit.textContent = outstandingLoan;
+        // 3. Check that the array isn't empty, then grab the first item [0]
+        if (userData.length > 0) {
+          // Note: Make sure your backend sends 'loanBal' and 'accountBal' (or use 'amount')
+          const creditAmt = userData[0].loanBal;
+          const accountBal = userData[0].accountBal;
 
-    /* When the recharge account button is clicked */
-    let topup = () => {
-      let topupValue = parseInt(accTopup.value); //parseFloat() can work too but it leads to quirks like 1110.1200000000001
-      if (accTopup.value && accTopup.value > 0 && accTopup.value <= maxLoan) {
-        if (
-          outstandingLoan <= maxLoan &&
-          outstandingLoan + topupValue <= maxLoan
-        ) {
-          accountBalance += topupValue;
-          myBal.textContent = accountBalance;
-
-          outstandingLoan += topupValue;
-          credit.textContent = outstandingLoan;
-          outcome.style.display = "none";
-        } else if (
-          outstandingLoan > maxLoan ||
-          outstandingLoan + topupValue > maxLoan
-        ) {
-          outcome.style.display = "flex";
-          outcome.textContent = `You owe ${outstandingLoan}, hence your maximum credit is limited to ${maxLoan - outstandingLoan
-            }!`;
-          outcome.style.backgroundColor = "rgb(229, 183, 183)";
-          outcome.style.padding = "15px";
+          credit.textContent = creditAmt;
+          myBal.textContent = accountBal;
         }
-      } else {
-        outcome.style.display = "flex";
-        outcome.textContent = `Top-up amount out of range!`;
-        outcome.style.backgroundColor = "rgb(229, 183, 183)";
-        outcome.style.padding = "15px";
+
+      } catch (error) {
+        console.error('Error fetching loans: ', error);
       }
-    };
+    });
 
-    placeBet = (betValue) => {
-      if (accountBalance > 0 && wagerAmount.value <= accountBalance) {
-        let compChoice = Math.ceil(Math.random() * 3);
-        let progressBar = document.getElementById("circular-progress");
-        let valueContainer = document.getElementById("progress-value");
 
-        let progressEndValue = 100;
-        let progressValue = 0;
-        let speed = 20;
-        let result;
-        let odds;
 
-        progressBar.style.display = "grid";
-        outcome.style.display = "none";
-        inputCont.style.display = "none";
 
-        if (compChoice == 1) {
-          result = "Kenya";
-          odds = 2.134;
-        } else if (compChoice == 2) {
-          result = "Draw";
-          odds = 17.95;
-        } else if (compChoice == 3) {
-          result = "Tanzania";
-          odds = 4.52;
-        }
 
-        if (wagerAmount.value >= 30 && wagerAmount.value <= 1000) {
-          let payout = Math.floor(
-            wagerAmount.value * odds - outstandingLoan
-          );
 
-          accountBalance -= wagerAmount.value;
-          myBal.textContent = accountBalance;
 
-          const progress = setInterval(() => {
-            progressValue += 1;
-            valueContainer.textContent = `${progressValue}%`;
 
-            progressBar.style.background = `conic-gradient(
-            dodgerblue ${progressValue * 3.6}deg,
-            rgb(167, 217, 200) ${progressValue * 3.6}deg
-          )`;
 
-            if (progressValue == progressEndValue) {
-              clearInterval(progress);
-              valueContainer.textContent = `Game Ended!`;
-              valueContainer.style.fontSize = "14px";
+    // let myBalance = 0,
+    //   myCredit = 0;
+    // let maxLoan = 1000;
+    // let outstandingLoan = credit.value;
+    // let accountBalance = (myBal.value = myBalance);
 
-              if (betValue == result) {
-                outcome.style.display = "flex";
-                outcome.textContent = `Tough luck ${username}, your stake of '${betValue}' won! Payout: KES${payout}`;
-                outcome.style.backgroundColor = "#b1f3b1";
-                outcome.style.padding = "15px";
-                accountBalance += payout;
-                console.log(accountBalance);
-                progressBar.style.display = "none";
-                inputCont.style.display = "block";
-                outstandingLoan -= outstandingLoan;
+    // // Run once on load (or inside a useEffect in React)
+    // let username = localStorage.getItem("playerName");
 
-                if (accountBalance < 0) {
-                  outstandingLoan -= accountBalance;
-                  accountBalance -= accountBalance;
-                  myBal.textContent = accountBalance;
-                  credit.textContent = outstandingLoan;
-                } else if (accountBalance >= 0) {
-                  myBal.textContent = accountBalance;
-                  credit.textContent = outstandingLoan;
-                }
-              } else {
-                outcome.style.display = "flex";
-                outcome.textContent = `Sorry ${username}, your bet '${betValue}' was lost. Outcome: '${result}'`;
-                outcome.style.backgroundColor = "rgb(229, 183, 183)";
-                outcome.style.padding = "15px";
-                progressBar.style.display = "none";
-                inputCont.style.display = "block";
-              }
+    // if (!username) {
+    //   username = prompt("Welcome! Enter your player name:") || "Guest";
+    //   localStorage.setItem("playerName", username);
+    // }
 
-              console.log(result);
-            }
-          }, speed);
-        } else {
-          outcome.style.display = "flex";
-          outcome.textContent = `Bet amount must range between 30 and 1000`;
-          outcome.style.backgroundColor = "rgb(229, 183, 183)";
-          outcome.style.padding = "15px";
-          progressBar.style.display = "none";
-          inputCont.style.display = "block";
-        }
-      } else {
-        outcome.style.display = "flex";
-        outcome.textContent = `Your balance is insufficient!`;
-        outcome.style.backgroundColor = "rgb(229, 183, 183)";
-        outcome.style.padding = "15px";
-        inputCont.style.display = "block";
-      }
-    };
+    // myBal.textContent = accountBalance;
+    // outstandingLoan = myCredit;
+    // credit.textContent = outstandingLoan;
+
+    // /* When the recharge account button is clicked */
+    // let topup = () => {
+    //   let topupValue = parseInt(accTopup.value); //parseFloat() can work too but it leads to quirks like 1110.1200000000001
+    //   if (accTopup.value && accTopup.value > 0 && accTopup.value <= maxLoan) {
+    //     if (
+    //       outstandingLoan <= maxLoan &&
+    //       outstandingLoan + topupValue <= maxLoan
+    //     ) {
+    //       accountBalance += topupValue;
+    //       myBal.textContent = accountBalance;
+
+    //       outstandingLoan += topupValue;
+    //       credit.textContent = outstandingLoan;
+    //       outcome.style.display = "none";
+    //     } else if (
+    //       outstandingLoan > maxLoan ||
+    //       outstandingLoan + topupValue > maxLoan
+    //     ) {
+    //       outcome.style.display = "flex";
+    //       outcome.textContent = `You owe ${outstandingLoan}, hence your maximum credit is limited to ${maxLoan - outstandingLoan
+    //         }!`;
+    //       outcome.style.backgroundColor = "rgb(229, 183, 183)";
+    //       outcome.style.padding = "15px";
+    //     }
+    //   } else {
+    //     outcome.style.display = "flex";
+    //     outcome.textContent = `Top-up amount out of range!`;
+    //     outcome.style.backgroundColor = "rgb(229, 183, 183)";
+    //     outcome.style.padding = "15px";
+    //   }
+    // };
+
+    // placeBet = (betValue) => {
+    //   if (accountBalance > 0 && wagerAmount.value <= accountBalance) {
+    //     let compChoice = Math.ceil(Math.random() * 3);
+    //     let progressBar = document.getElementById("circular-progress");
+    //     let valueContainer = document.getElementById("progress-value");
+
+    //     let progressEndValue = 100;
+    //     let progressValue = 0;
+    //     let speed = 20;
+    //     let result;
+    //     let odds;
+
+    //     progressBar.style.display = "grid";
+    //     outcome.style.display = "none";
+    //     inputCont.style.display = "none";
+
+    //     if (compChoice == 1) {
+    //       result = "Kenya";
+    //       odds = 2.134;
+    //     } else if (compChoice == 2) {
+    //       result = "Draw";
+    //       odds = 17.95;
+    //     } else if (compChoice == 3) {
+    //       result = "Tanzania";
+    //       odds = 4.52;
+    //     }
+
+    //     if (wagerAmount.value >= 30 && wagerAmount.value <= 1000) {
+    //       let payout = Math.floor(
+    //         wagerAmount.value * odds - outstandingLoan
+    //       );
+
+    //       accountBalance -= wagerAmount.value;
+    //       myBal.textContent = accountBalance;
+
+    //       const progress = setInterval(() => {
+    //         progressValue += 1;
+    //         valueContainer.textContent = `${progressValue}%`;
+
+    //         progressBar.style.background = `conic-gradient(
+    //         dodgerblue ${progressValue * 3.6}deg,
+    //         rgb(167, 217, 200) ${progressValue * 3.6}deg
+    //       )`;
+
+    //         if (progressValue == progressEndValue) {
+    //           clearInterval(progress);
+    //           valueContainer.textContent = `Game Ended!`;
+    //           valueContainer.style.fontSize = "14px";
+
+    //           if (betValue == result) {
+    //             outcome.style.display = "flex";
+    //             outcome.textContent = `Tough luck ${username}, your stake of '${betValue}' won! Payout: KES${payout}`;
+    //             outcome.style.backgroundColor = "#b1f3b1";
+    //             outcome.style.padding = "15px";
+    //             accountBalance += payout;
+    //             console.log(accountBalance);
+    //             progressBar.style.display = "none";
+    //             inputCont.style.display = "block";
+    //             outstandingLoan -= outstandingLoan;
+
+    //             if (accountBalance < 0) {
+    //               outstandingLoan -= accountBalance;
+    //               accountBalance -= accountBalance;
+    //               myBal.textContent = accountBalance;
+    //               credit.textContent = outstandingLoan;
+    //             } else if (accountBalance >= 0) {
+    //               myBal.textContent = accountBalance;
+    //               credit.textContent = outstandingLoan;
+    //             }
+    //           } else {
+    //             outcome.style.display = "flex";
+    //             outcome.textContent = `Sorry ${username}, your bet '${betValue}' was lost. Outcome: '${result}'`;
+    //             outcome.style.backgroundColor = "rgb(229, 183, 183)";
+    //             outcome.style.padding = "15px";
+    //             progressBar.style.display = "none";
+    //             inputCont.style.display = "block";
+    //           }
+
+    //           console.log(result);
+    //         }
+    //       }, speed);
+    //     } else {
+    //       outcome.style.display = "flex";
+    //       outcome.textContent = `Bet amount must range between 30 and 1000`;
+    //       outcome.style.backgroundColor = "rgb(229, 183, 183)";
+    //       outcome.style.padding = "15px";
+    //       progressBar.style.display = "none";
+    //       inputCont.style.display = "block";
+    //     }
+    //   } else {
+    //     outcome.style.display = "flex";
+    //     outcome.textContent = `Your balance is insufficient!`;
+    //     outcome.style.backgroundColor = "rgb(229, 183, 183)";
+    //     outcome.style.padding = "15px";
+    //     inputCont.style.display = "block";
+    //   }
+    // };
   </script>
 </body>
 
